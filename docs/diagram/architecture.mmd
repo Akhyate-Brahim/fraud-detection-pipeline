@@ -1,0 +1,28 @@
+flowchart LR
+  subgraph Build_Train
+    T1[train.py synthetic]
+    T2[train_ulb.py ULB]
+    A[Model artifacts: model.joblib, ulb_model.joblib]
+    T1 --> A
+    T2 --> A
+  end
+
+  subgraph Runtime
+    C[Client / Producers]
+    S[Streamer scripts/stream_ulb.py]
+    API[FastAPI app/main.py]
+    M[ModelService joblib pipeline]
+    DB[PostgreSQL]
+
+    C -->|POST /predict| API
+    S -->|/predict or /predict/ulb| API
+    API -->|load on startup| M
+    M -->|score| API
+    API -->|persist| DB
+    API -->|PredictionOut| C
+  end
+
+  A -.-> M
+  Compose[Docker Compose]
+  Compose --- API
+  Compose --- DB

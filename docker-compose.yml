@@ -1,0 +1,46 @@
+version: "3.9"
+services:
+  db:
+    image: postgres:15
+    container_name: fraud-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fraud}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - ./docker-data/postgres:/var/lib/postgresql/data
+
+  api:
+    build: .
+    container_name: fraud-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@db:5432/${POSTGRES_DB:-fraud}
+      MODEL_VERSION: ${MODEL_VERSION:-v1}
+      THRESHOLD: ${THRESHOLD:-0.5}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./model/artifacts:/app/model/artifacts:ro
+
+  streamer:
+    build: .
+    container_name: fraud-streamer
+    depends_on:
+      - api
+    environment:
+      - ULB_MODEL_PATH=/app/model/artifacts/ulb_model.joblib
+    volumes:
+      - ./data:/app/data:ro
+      - ./model/artifacts:/app/model/artifacts
+    command: ["python", "scripts/stream_ulb.py", "--path", "/app/data/creditcard.csv", "--api", "http://api:8000", "--rate", "25", "--limit", "10000"]

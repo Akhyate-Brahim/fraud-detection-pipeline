@@ -1,0 +1,13 @@
+__pycache__
+.pytest_cache
+.venv
+*.pyc
+*.pyo
+*.pyd
+*.swp
+*.swo
+.DS_Store
+docker-data
+model/artifacts
+.git
+.gitignore
